@@ -91,6 +91,18 @@ async function loadCategoryStats() {
   return request(`/api/statistics/category?${params.toString()}`);
 }
 
+async function loadSummaryByDate() {
+  const { startDate, endDate } = state.dateRange;
+  const params = new URLSearchParams({ startDate, endDate });
+  return request(`/api/summary/by-date?${params.toString()}`);
+}
+
+async function loadOrdersByDate() {
+  const { startDate, endDate } = state.dateRange;
+  const params = new URLSearchParams({ startDate, endDate });
+  return request(`/api/orders/by-date?${params.toString()}`);
+}
+
 function showChartLoading(chartId) {
   const canvas = $(`#${chartId}`);
   if (!canvas) return;
@@ -118,20 +130,27 @@ function hideChartLoading(chartId) {
   }
 }
 
-async function loadChartData() {
+async function loadDashboardData() {
   showChartLoading('trendChart');
   showChartLoading('categoryChart');
 
   try {
-    const [dailyData, categoryData] = await Promise.all([
+    const [dailyData, categoryData, summaryData, ordersData] = await Promise.all([
       loadDailyStats(),
-      loadCategoryStats()
+      loadCategoryStats(),
+      loadSummaryByDate(),
+      loadOrdersByDate()
     ]);
     state.dailyStats = dailyData;
     state.categoryStats = categoryData;
+    state.filteredSummary = summaryData;
+    state.filteredOrders = ordersData;
+
+    renderMetrics(summaryData);
     renderCharts();
+    renderOrders(ordersData);
   } catch (error) {
-    toast(error.message || '图表数据加载失败');
+    toast(error.message || '数据加载失败');
   } finally {
     hideChartLoading('trendChart');
     hideChartLoading('categoryChart');
@@ -142,7 +161,7 @@ async function loadData() {
   const payload = await request('/api/bootstrap');
   Object.assign(state, payload);
   render();
-  await loadChartData();
+  await loadDashboardData();
 }
 
 function supplierName(id) {
@@ -175,13 +194,13 @@ function renderSelects() {
   });
 }
 
-function renderMetrics() {
+function renderMetrics(summary = state.summary) {
   const rows = [
-    ['订单数', state.summary.orderCount || 0],
-    ['销售额', money(state.summary.totalSales)],
-    ['待分拣', state.summary.pendingPickCount || 0],
-    ['在售商品', state.summary.activeProductCount || 0],
-    ['库存预警', state.summary.lowStockCount || 0]
+    ['订单数', summary.orderCount || 0],
+    ['销售额', money(summary.totalSales)],
+    ['待分拣', summary.pendingPickCount || 0],
+    ['在售商品', summary.activeProductCount || 0],
+    ['库存预警', summary.lowStockCount || 0]
   ];
   $('#metrics').innerHTML = rows
     .map(([label, value]) => `<div class="metric"><span>${label}</span><strong>${value}</strong></div>`)
@@ -500,9 +519,9 @@ function renderProducts() {
     .join('');
 }
 
-function renderOrders() {
-  $('#orderList').innerHTML = state.orders.length
-    ? state.orders
+function renderOrders(orders = state.orders) {
+  $('#orderList').innerHTML = orders.length
+    ? orders
         .map(
           order => `
             <article class="order-card">
@@ -706,7 +725,7 @@ function bindDateRange() {
 
       state.dateRange.startDate = startDate;
       state.dateRange.endDate = endDate;
-      await loadChartData();
+      await loadDashboardData();
       toast('数据已更新');
     });
   }
@@ -714,7 +733,7 @@ function bindDateRange() {
   if (resetBtn) {
     resetBtn.addEventListener('click', async () => {
       initDateRange();
-      await loadChartData();
+      await loadDashboardData();
       toast('已重置为近7日');
     });
   }

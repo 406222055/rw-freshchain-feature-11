@@ -197,6 +197,32 @@ function buildCategoryStats(data, startDate, endDate) {
     .sort((a, b) => b.sales - a.sales);
 }
 
+function filterOrdersByDate(data, startDate, endDate) {
+  const start = new Date(startDate);
+  const end = new Date(endDate);
+  return data.orders.filter(order => {
+    const orderDate = new Date(getDateKey(order.createdAt));
+    return orderDate >= start && orderDate <= end;
+  });
+}
+
+function buildSummaryByDate(data, startDate, endDate) {
+  const filteredOrders = filterOrdersByDate(data, startDate, endDate);
+  const validOrders = filteredOrders.filter(order => order.status !== '已取消');
+  const pendingOrders = filteredOrders.filter(order => order.status === '待分拣');
+  const activeProducts = data.products.filter(product => product.status === 'active');
+  const lowStockProducts = data.products.filter(product => product.stock <= product.minStock);
+  const totalSales = validOrders.reduce((sum, order) => sum + Number(order.totalAmount), 0);
+
+  return {
+    orderCount: validOrders.length,
+    pendingPickCount: pendingOrders.length,
+    totalSales: Number(totalSales.toFixed(2)),
+    activeProductCount: activeProducts.length,
+    lowStockCount: lowStockProducts.length
+  };
+}
+
 function validateRequired(payload, fields) {
   const missing = fields.filter(field => {
     const value = payload[field];
@@ -423,6 +449,43 @@ async function handleApi(req, res, pathname) {
       }
 
       sendJson(res, 200, buildCategoryStats(data, startDate, endDate));
+      return;
+    }
+
+    if (req.method === 'GET' && pathname === '/api/summary/by-date') {
+      const { searchParams } = new URL(req.url, `http://${req.headers.host}`);
+      let startDate = searchParams.get('startDate');
+      let endDate = searchParams.get('endDate');
+
+      if (!startDate || !endDate) {
+        const today = new Date();
+        endDate = endDate || today.toISOString().slice(0, 10);
+        if (!startDate) {
+          const sevenDaysAgo = new Date(today);
+          sevenDaysAgo.setDate(today.getDate() - 6);
+          startDate = sevenDaysAgo.toISOString().slice(0, 10);
+        }
+      }
+
+      sendJson(res, 200, buildSummaryByDate(data, startDate, endDate));
+      return;
+    }
+
+    if (req.method === 'GET' && pathname === '/api/orders/by-date') {
+      const { searchParams } = new URL(req.url, `http://${req.headers.host}`);
+      let startDate = searchParams.get('startDate');
+      let endDate = searchParams.get('endDate');
+
+      if (!startDate || !endDate) {
+        const today = new Date();
+        endDate = today.toISOString().slice(0, 10);
+        const sevenDaysAgo = new Date(today);
+        sevenDaysAgo.setDate(today.getDate() - 6);
+        startDate = sevenDaysAgo.toISOString().slice(0, 10);
+      }
+
+      const filteredOrders = filterOrdersByDate(data, startDate, endDate);
+      sendJson(res, 200, filteredOrders.map(order => enrichOrder(order, data)));
       return;
     }
 
