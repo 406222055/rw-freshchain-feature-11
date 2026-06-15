@@ -126,6 +126,77 @@ function buildPickingList(data) {
   return Array.from(rows.values()).sort((a, b) => b.quantity - a.quantity);
 }
 
+function getDateKey(isoString) {
+  return new Date(isoString).toISOString().slice(0, 10);
+}
+
+function getDateRange(startDate, endDate) {
+  const dates = [];
+  const start = new Date(startDate);
+  const end = new Date(endDate);
+  for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
+    dates.push(new Date(d).toISOString().slice(0, 10));
+  }
+  return dates;
+}
+
+function buildDailyStats(data, startDate, endDate) {
+  const validOrders = data.orders.filter(order => order.status !== '已取消');
+  const dateRange = getDateRange(startDate, endDate);
+  const dailyMap = new Map();
+
+  dateRange.forEach(date => {
+    dailyMap.set(date, { date, orderCount: 0, sales: 0 });
+  });
+
+  validOrders.forEach(order => {
+    const orderDate = getDateKey(order.createdAt);
+    if (dailyMap.has(orderDate)) {
+      const entry = dailyMap.get(orderDate);
+      entry.orderCount += 1;
+      entry.sales += Number(order.totalAmount);
+    }
+  });
+
+  return Array.from(dailyMap.values()).map(item => ({
+    ...item,
+    sales: Number(item.sales.toFixed(2))
+  }));
+}
+
+function buildCategoryStats(data, startDate, endDate) {
+  const start = new Date(startDate);
+  const end = new Date(endDate);
+  const validOrders = data.orders.filter(order => {
+    if (order.status === '已取消') return false;
+    const orderDate = new Date(getDateKey(order.createdAt));
+    return orderDate >= start && orderDate <= end;
+  });
+
+  const categoryMap = new Map();
+  let totalSales = 0;
+
+  validOrders.forEach(order => {
+    order.items.forEach(item => {
+      const product = data.products.find(p => p.id === item.productId);
+      if (!product) return;
+      const category = product.category || '未分类';
+      const current = categoryMap.get(category) || { category, sales: 0 };
+      current.sales += Number(item.subtotal);
+      totalSales += Number(item.subtotal);
+      categoryMap.set(category, current);
+    });
+  });
+
+  return Array.from(categoryMap.values())
+    .map(item => ({
+      ...item,
+      sales: Number(item.sales.toFixed(2)),
+      percentage: totalSales > 0 ? Number(((item.sales / totalSales) * 100).toFixed(1)) : 0
+    }))
+    .sort((a, b) => b.sales - a.sales);
+}
+
 function validateRequired(payload, fields) {
   const missing = fields.filter(field => {
     const value = payload[field];
@@ -318,6 +389,40 @@ async function handleApi(req, res, pathname) {
 
     if (req.method === 'GET' && pathname === '/api/summary') {
       sendJson(res, 200, buildSummary(data));
+      return;
+    }
+
+    if (req.method === 'GET' && pathname === '/api/statistics/daily') {
+      const { searchParams } = new URL(req.url, `http://${req.headers.host}`);
+      let startDate = searchParams.get('startDate');
+      let endDate = searchParams.get('endDate');
+
+      if (!startDate || !endDate) {
+        const today = new Date();
+        endDate = today.toISOString().slice(0, 10);
+        const sevenDaysAgo = new Date(today);
+        sevenDaysAgo.setDate(today.getDate() - 6);
+        startDate = sevenDaysAgo.toISOString().slice(0, 10);
+      }
+
+      sendJson(res, 200, buildDailyStats(data, startDate, endDate));
+      return;
+    }
+
+    if (req.method === 'GET' && pathname === '/api/statistics/category') {
+      const { searchParams } = new URL(req.url, `http://${req.headers.host}`);
+      let startDate = searchParams.get('startDate');
+      let endDate = searchParams.get('endDate');
+
+      if (!startDate || !endDate) {
+        const today = new Date();
+        endDate = today.toISOString().slice(0, 10);
+        const sevenDaysAgo = new Date(today);
+        sevenDaysAgo.setDate(today.getDate() - 6);
+        startDate = sevenDaysAgo.toISOString().slice(0, 10);
+      }
+
+      sendJson(res, 200, buildCategoryStats(data, startDate, endDate));
       return;
     }
 

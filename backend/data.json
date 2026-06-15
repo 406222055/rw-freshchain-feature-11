@@ -141,6 +141,218 @@
           "subtotal": 39.9
         }
       ]
+    },
+    {
+      "id": 3,
+      "orderNo": "FC202606140003",
+      "leaderId": 1,
+      "customerName": "刘女士",
+      "customerPhone": "13700030003",
+      "pickupTime": "昨日 18:00-20:00",
+      "status": "已签收",
+      "totalAmount": 56.7,
+      "createdAt": "2026-06-14T09:30:00.000Z",
+      "items": [
+        {
+          "productId": 1,
+          "quantity": 1,
+          "unitPrice": 9.9,
+          "subtotal": 9.9
+        },
+        {
+          "productId": 2,
+          "quantity": 1,
+          "unitPrice": 6.9,
+          "subtotal": 6.9
+        },
+        {
+          "productId": 4,
+          "quantity": 1,
+          "unitPrice": 39.9,
+          "subtotal": 39.9
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "orderNo": "FC202606140004",
+      "leaderId": 2,
+      "customerName": "孙先生",
+      "customerPhone": "13700030004",
+      "pickupTime": "昨日 17:00-19:00",
+      "status": "已签收",
+      "totalAmount": 81.5,
+      "createdAt": "2026-06-14T14:15:00.000Z",
+      "items": [
+        {
+          "productId": 1,
+          "quantity": 3,
+          "unitPrice": 9.9,
+          "subtotal": 29.7
+        },
+        {
+          "productId": 3,
+          "quantity": 2,
+          "unitPrice": 25.9,
+          "subtotal": 51.8
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "orderNo": "FC202606130005",
+      "leaderId": 1,
+      "customerName": "周女士",
+      "customerPhone": "13700030005",
+      "pickupTime": "前日 18:00-20:00",
+      "status": "已签收",
+      "totalAmount": 53.7,
+      "createdAt": "2026-06-13T10:45:00.000Z",
+      "items": [
+        {
+          "productId": 2,
+          "quantity": 2,
+          "unitPrice": 6.9,
+          "subtotal": 13.8
+        },
+        {
+          "productId": 4,
+          "quantity": 1,
+          "unitPrice": 39.9,
+          "subtotal": 39.9
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "orderNo": "FC202606120006",
+      "leaderId": 2,
+      "customerName": "吴先生",
+      "customerPhone": "13700030006",
+      "pickupTime": "6月12日 18:00-20:00",
+      "status": "已签收",
+      "totalAmount": 25.9,
+      "createdAt": "2026-06-12T16:20:00.000Z",
+      "items": [
+        {
+          "productId": 3,
+          "quantity": 1,
+          "unitPrice": 25.9,
+          "subtotal": 25.9
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "orderNo": "FC202606120007",
+      "leaderId": 1,
+      "customerName": "郑女士",
+      "customerPhone": "13700030007",
+      "pickupTime": "6月12日 17:00-19:00",
+      "status": "已签收",
+      "totalAmount": 59.7,
+      "createdAt": "2026-06-12T11:30:00.000Z",
+      "items": [
+        {
+          "productId": 1,
+          "quantity": 2,
+          "unitPrice": 9.9,
+          "subtotal": 19.8
+        },
+        {
+          "productId": 4,
+          "quantity": 1,
+          "unitPrice": 39.9,
+          "subtotal": 39.9
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "orderNo": "FC202606110008",
+      "leaderId": 2,
+      "customerName": "钱先生",
+      "customerPhone": "13700030008",
+      "pickupTime": "6月11日 18:00-20:00",
+      "status": "已取消",
+      "totalAmount": 39.9,
+      "createdAt": "2026-06-11T09:00:00.000Z",
+      "items": [
+        {
+          "productId": 4,
+          "quantity": 1,
+          "unitPrice": 39.9,
+          "subtotal": 39.9
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "orderNo": "FC202606090009",
+      "leaderId": 1,
+      "customerName": "李先生",
+      "customerPhone": "13700030009",
+      "pickupTime": "6月9日 18:00-20:00",
+      "status": "已签收",
+      "totalAmount": 89.5,
+      "createdAt": "2026-06-09T13:45:00.000Z",
+      "items": [
+        {
+          "productId": 1,
+          "quantity": 1,
+          "unitPrice": 9.9,
+          "subtotal": 9.9
+        },
+        {
+          "productId": 2,
+          "quantity": 2,
+          "unitPrice": 6.9,
+          "subtotal": 13.8
+        },
+        {
+          "productId": 3,
+          "quantity": 1,
+          "unitPrice": 25.9,
+          "subtotal": 25.9
+        },
+        {
+          "productId": 4,
+          "quantity": 1,
+          "unitPrice": 39.9,
+          "subtotal": 39.9
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "orderNo": "FC202606090010",
+      "leaderId": 2,
+      "customerName": "王女士",
+      "customerPhone": "13700030010",
+      "pickupTime": "6月9日 17:00-19:00",
+      "status": "已签收",
+      "totalAmount": 52.6,
+      "createdAt": "2026-06-09T08:20:00.000Z",
+      "items": [
+        {
+          "productId": 1,
+          "quantity": 2,
+          "unitPrice": 9.9,
+          "subtotal": 19.8
+        },
+        {
+          "productId": 2,
+          "quantity": 1,
+          "unitPrice": 6.9,
+          "subtotal": 6.9
+        },
+        {
+          "productId": 3,
+          "quantity": 1,
+          "unitPrice": 25.9,
+          "subtotal": 25.9
+        }
+      ]
     }
   ]
 }

@@ -23,7 +23,45 @@
     <main>
       <section id="dashboard" class="view is-active">
         <div class="metrics" id="metrics"></div>
+
+        <section class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>经营趋势</h2>
+              <span>近7日订单量与销售额走势</span>
+            </div>
+            <div class="date-range">
+              <label>起始日期<input type="date" id="startDate" /></label>
+              <label>结束日期<input type="date" id="endDate" /></label>
+              <button type="button" id="applyDateRange">查询</button>
+              <button type="button" class="secondary" id="resetDateRange">近7日</button>
+            </div>
+          </div>
+          <div class="chart-container">
+            <div class="chart-wrap">
+              <canvas id="trendChart" width="800" height="320"></canvas>
+              <div class="chart-legend">
+                <span class="legend-item"><span class="dot dot-blue"></span>订单量（单）</span>
+                <span class="legend-item"><span class="dot dot-green"></span>销售额（元）</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
         <div class="layout two">
+          <section class="panel">
+            <div class="panel-head">
+              <h2>品类销售占比</h2>
+              <span>按商品品类统计销售额</span>
+            </div>
+            <div class="chart-container">
+              <div class="chart-wrap center">
+                <canvas id="categoryChart" width="360" height="360"></canvas>
+              </div>
+              <div class="pie-legend" id="categoryLegend"></div>
+            </div>
+          </section>
+
           <section class="panel">
             <div class="panel-head">
               <h2>分拣看板</h2>

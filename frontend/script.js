@@ -4,7 +4,19 @@ const state = {
   leaders: [],
   orders: [],
   summary: {},
-  pickingList: []
+  pickingList: [],
+  dateRange: {
+    startDate: '',
+    endDate: ''
+  },
+  dailyStats: [],
+  categoryStats: []
+};
+
+const chartColors = {
+  orderCount: '#34699a',
+  sales: '#2d6a4f',
+  categories: ['#2d6a4f', '#34699a', '#c47b22', '#b94a48', '#6b4c9a', '#4c9a88', '#9a6b4c', '#884c9a']
 };
 
 const statusTone = {
@@ -49,10 +61,88 @@ function formPayload(form) {
   return Object.fromEntries(new FormData(form).entries());
 }
 
+function initDateRange() {
+  const today = new Date();
+  const endDate = today.toISOString().slice(0, 10);
+  const sevenDaysAgo = new Date(today);
+  sevenDaysAgo.setDate(today.getDate() - 6);
+  const startDate = sevenDaysAgo.toISOString().slice(0, 10);
+
+  state.dateRange.startDate = startDate;
+  state.dateRange.endDate = endDate;
+
+  const startInput = $('#startDate');
+  const endInput = $('#endDate');
+  if (startInput) startInput.value = startDate;
+  if (endInput) endInput.value = endDate;
+  if (endInput) endInput.max = endDate;
+  if (startInput) startInput.max = endDate;
+}
+
+async function loadDailyStats() {
+  const { startDate, endDate } = state.dateRange;
+  const params = new URLSearchParams({ startDate, endDate });
+  return request(`/api/statistics/daily?${params.toString()}`);
+}
+
+async function loadCategoryStats() {
+  const { startDate, endDate } = state.dateRange;
+  const params = new URLSearchParams({ startDate, endDate });
+  return request(`/api/statistics/category?${params.toString()}`);
+}
+
+function showChartLoading(chartId) {
+  const canvas = $(`#${chartId}`);
+  if (!canvas) return;
+  const wrap = canvas.closest('.chart-wrap');
+  if (!wrap) return;
+
+  let loadingEl = wrap.querySelector('.chart-loading');
+  if (!loadingEl) {
+    loadingEl = document.createElement('div');
+    loadingEl.className = 'chart-loading';
+    loadingEl.textContent = '加载中...';
+    wrap.appendChild(loadingEl);
+  }
+  loadingEl.style.display = 'grid';
+}
+
+function hideChartLoading(chartId) {
+  const canvas = $(`#${chartId}`);
+  if (!canvas) return;
+  const wrap = canvas.closest('.chart-wrap');
+  if (!wrap) return;
+  const loadingEl = wrap.querySelector('.chart-loading');
+  if (loadingEl) {
+    loadingEl.style.display = 'none';
+  }
+}
+
+async function loadChartData() {
+  showChartLoading('trendChart');
+  showChartLoading('categoryChart');
+
+  try {
+    const [dailyData, categoryData] = await Promise.all([
+      loadDailyStats(),
+      loadCategoryStats()
+    ]);
+    state.dailyStats = dailyData;
+    state.categoryStats = categoryData;
+    renderCharts();
+  } catch (error) {
+    toast(error.message || '图表数据加载失败');
+  } finally {
+    hideChartLoading('trendChart');
+    hideChartLoading('categoryChart');
+  }
+}
+
 async function loadData() {
   const payload = await request('/api/bootstrap');
   Object.assign(state, payload);
   render();
+  await loadChartData();
 }
 
 function supplierName(id) {
@@ -96,6 +186,267 @@ function renderMetrics() {
   $('#metrics').innerHTML = rows
     .map(([label, value]) => `<div class="metric"><span>${label}</span><strong>${value}</strong></div>`)
     .join('');
+}
+
+function formatDateLabel(dateStr) {
+  const date = new Date(dateStr);
+  return `${date.getMonth() + 1}/${date.getDate()}`;
+}
+
+function setupCanvas(canvas) {
+  const dpr = window.devicePixelRatio || 1;
+  const rect = canvas.getBoundingClientRect();
+  canvas.width = rect.width * dpr;
+  canvas.height = rect.height * dpr;
+  const ctx = canvas.getContext('2d');
+  ctx.scale(dpr, dpr);
+  return { ctx, width: rect.width, height: rect.height };
+}
+
+function drawTrendChart() {
+  const canvas = $('#trendChart');
+  if (!canvas) return;
+  const { ctx, width, height } = setupCanvas(canvas);
+
+  const data = state.dailyStats;
+  if (!data || !data.length) {
+    ctx.fillStyle = '#68756d';
+    ctx.font = '13px "Microsoft YaHei", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('暂无数据', width / 2, height / 2);
+    return;
+  }
+
+  const padding = { top: 30, right: 60, bottom: 50, left: 60 };
+  const chartWidth = width - padding.left - padding.right;
+  const chartHeight = height - padding.top - padding.bottom;
+
+  const orderValues = data.map(d => d.orderCount);
+  const salesValues = data.map(d => d.sales);
+
+  const maxOrder = Math.max(...orderValues, 1);
+  const maxSales = Math.max(...salesValues, 1);
+
+  const xStep = chartWidth / (data.length - 1 || 1);
+
+  ctx.clearRect(0, 0, width, height);
+
+  ctx.strokeStyle = '#dbe1dc';
+  ctx.lineWidth = 1;
+  const gridLines = 5;
+  for (let i = 0; i <= gridLines; i++) {
+    const y = padding.top + (chartHeight / gridLines) * i;
+    ctx.beginPath();
+    ctx.moveTo(padding.left, y);
+    ctx.lineTo(width - padding.right, y);
+    ctx.stroke();
+
+    const orderValue = Math.round(maxOrder - (maxOrder / gridLines) * i);
+    const salesValue = (maxSales - (maxSales / gridLines) * i).toFixed(0);
+
+    ctx.fillStyle = '#68756d';
+    ctx.font = '11px "Microsoft YaHei", sans-serif';
+    ctx.textAlign = 'right';
+    ctx.fillText(orderValue.toString(), padding.left - 10, y + 4);
+
+    ctx.textAlign = 'left';
+    ctx.fillText(salesValue.toString(), width - padding.right + 10, y + 4);
+  }
+
+  ctx.fillStyle = '#68756d';
+  ctx.font = '11px "Microsoft YaHei", sans-serif';
+  ctx.textAlign = 'center';
+  for (let i = 0; i < data.length; i++) {
+    const x = padding.left + xStep * i;
+    ctx.fillText(formatDateLabel(data[i].date), x, height - padding.bottom + 20);
+  }
+
+  ctx.fillStyle = '#68756d';
+  ctx.font = '11px "Microsoft YaHei", sans-serif';
+  ctx.save();
+  ctx.translate(18, height / 2);
+  ctx.rotate(-Math.PI / 2);
+  ctx.textAlign = 'center';
+  ctx.fillText('订单量（单）', 0, 0);
+  ctx.restore();
+
+  ctx.save();
+  ctx.translate(width - 18, height / 2);
+  ctx.rotate(Math.PI / 2);
+  ctx.textAlign = 'center';
+  ctx.fillText('销售额（元）', 0, 0);
+  ctx.restore();
+
+  ctx.strokeStyle = chartColors.orderCount;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  data.forEach((d, i) => {
+    const x = padding.left + xStep * i;
+    const y = padding.top + chartHeight - (d.orderCount / maxOrder) * chartHeight;
+    if (i === 0) {
+      ctx.moveTo(x, y);
+    } else {
+      ctx.lineTo(x, y);
+    }
+  });
+  ctx.stroke();
+
+  data.forEach((d, i) => {
+    const x = padding.left + xStep * i;
+    const y = padding.top + chartHeight - (d.orderCount / maxOrder) * chartHeight;
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(x, y, 5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = chartColors.orderCount;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    if (d.orderCount > 0) {
+      ctx.fillStyle = chartColors.orderCount;
+      ctx.font = 'bold 11px "Microsoft YaHei", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(d.orderCount.toString(), x, y - 10);
+    }
+  });
+
+  ctx.strokeStyle = chartColors.sales;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  data.forEach((d, i) => {
+    const x = padding.left + xStep * i;
+    const y = padding.top + chartHeight - (d.sales / maxSales) * chartHeight;
+    if (i === 0) {
+      ctx.moveTo(x, y);
+    } else {
+      ctx.lineTo(x, y);
+    }
+  });
+  ctx.stroke();
+
+  data.forEach((d, i) => {
+    const x = padding.left + xStep * i;
+    const y = padding.top + chartHeight - (d.sales / maxSales) * chartHeight;
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(x, y, 5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = chartColors.sales;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    if (d.sales > 0) {
+      ctx.fillStyle = chartColors.sales;
+      ctx.font = 'bold 11px "Microsoft YaHei", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(d.sales.toFixed(0), x, y - 10);
+    }
+  });
+}
+
+function drawCategoryChart() {
+  const canvas = $('#categoryChart');
+  if (!canvas) return;
+  const { ctx, width, height } = setupCanvas(canvas);
+
+  const data = state.categoryStats;
+  if (!data || !data.length) {
+    ctx.fillStyle = '#68756d';
+    ctx.font = '13px "Microsoft YaHei", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('暂无数据', width / 2, height / 2);
+    return;
+  }
+
+  const centerX = width / 2;
+  const centerY = height / 2;
+  const radius = Math.min(width, height) / 2 - 20;
+  const innerRadius = radius * 0.55;
+
+  ctx.clearRect(0, 0, width, height);
+
+  let startAngle = -Math.PI / 2;
+  const total = data.reduce((sum, d) => sum + d.sales, 0);
+
+  data.forEach((item, index) => {
+    const sliceAngle = (item.sales / total) * Math.PI * 2;
+    const endAngle = startAngle + sliceAngle;
+    const color = chartColors.categories[index % chartColors.categories.length];
+
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(centerX, centerY);
+    ctx.arc(centerX, centerY, radius, startAngle, endAngle);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    if (item.percentage >= 5) {
+      const midAngle = startAngle + sliceAngle / 2;
+      const labelRadius = innerRadius + (radius - innerRadius) / 2;
+      const labelX = centerX + Math.cos(midAngle) * labelRadius;
+      const labelY = centerY + Math.sin(midAngle) * labelRadius;
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 12px "Microsoft YaHei", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(`${item.percentage}%`, labelX, labelY);
+    }
+
+    startAngle = endAngle;
+  });
+
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.arc(centerX, centerY, innerRadius, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#1f2a24';
+  ctx.font = 'bold 16px "Microsoft YaHei", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('总销售额', centerX, centerY - 8);
+
+  ctx.fillStyle = '#2d6a4f';
+  ctx.font = 'bold 18px "Microsoft YaHei", sans-serif';
+  ctx.fillText(money(total), centerX, centerY + 18);
+}
+
+function renderCategoryLegend() {
+  const container = $('#categoryLegend');
+  if (!container) return;
+
+  const data = state.categoryStats;
+  if (!data || !data.length) {
+    container.innerHTML = '<div class="empty">暂无品类数据</div>';
+    return;
+  }
+
+  container.innerHTML = data
+    .map((item, index) => {
+      const color = chartColors.categories[index % chartColors.categories.length];
+      return `
+        <div class="pie-legend-item">
+          <div class="left">
+            <span class="dot" style="background: ${color};"></span>
+            <span class="category">${item.category}</span>
+          </div>
+          <div class="right">
+            <span>${money(item.sales)}</span>
+            <span class="percentage">${item.percentage}%</span>
+          </div>
+        </div>
+      `;
+    })
+    .join('');
+}
+
+function renderCharts() {
+  drawTrendChart();
+  drawCategoryChart();
+  renderCategoryLegend();
 }
 
 function renderPicking() {
@@ -333,9 +684,55 @@ function bindForms() {
   });
 }
 
+function bindDateRange() {
+  const applyBtn = $('#applyDateRange');
+  const resetBtn = $('#resetDateRange');
+  const startInput = $('#startDate');
+  const endInput = $('#endDate');
+
+  if (applyBtn) {
+    applyBtn.addEventListener('click', async () => {
+      const startDate = startInput?.value;
+      const endDate = endInput?.value;
+
+      if (!startDate || !endDate) {
+        toast('请选择完整的日期范围');
+        return;
+      }
+      if (new Date(startDate) > new Date(endDate)) {
+        toast('起始日期不能晚于结束日期');
+        return;
+      }
+
+      state.dateRange.startDate = startDate;
+      state.dateRange.endDate = endDate;
+      await loadChartData();
+      toast('数据已更新');
+    });
+  }
+
+  if (resetBtn) {
+    resetBtn.addEventListener('click', async () => {
+      initDateRange();
+      await loadChartData();
+      toast('已重置为近7日');
+    });
+  }
+
+  let resizeTimer;
+  window.addEventListener('resize', () => {
+    window.clearTimeout(resizeTimer);
+    resizeTimer = window.setTimeout(() => {
+      renderCharts();
+    }, 150);
+  });
+}
+
 async function init() {
   bindTabs();
   bindForms();
+  initDateRange();
+  bindDateRange();
   addOrderItem();
   await loadData();
 }
