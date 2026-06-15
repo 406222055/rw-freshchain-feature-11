@@ -141,7 +141,7 @@ function getDateRange(startDate, endDate) {
 }
 
 function buildDailyStats(data, startDate, endDate) {
-  const validOrders = data.orders.filter(order => order.status !== '已取消');
+  const validOrders = filterOrdersByDate(data, startDate, endDate);
   const dateRange = getDateRange(startDate, endDate);
   const dailyMap = new Map();
 
@@ -165,13 +165,7 @@ function buildDailyStats(data, startDate, endDate) {
 }
 
 function buildCategoryStats(data, startDate, endDate) {
-  const start = new Date(startDate);
-  const end = new Date(endDate);
-  const validOrders = data.orders.filter(order => {
-    if (order.status === '已取消') return false;
-    const orderDate = new Date(getDateKey(order.createdAt));
-    return orderDate >= start && orderDate <= end;
-  });
+  const validOrders = filterOrdersByDate(data, startDate, endDate);
 
   const categoryMap = new Map();
   let totalSales = 0;
@@ -201,15 +195,15 @@ function filterOrdersByDate(data, startDate, endDate) {
   const start = new Date(startDate);
   const end = new Date(endDate);
   return data.orders.filter(order => {
+    if (order.status === '已取消') return false;
     const orderDate = new Date(getDateKey(order.createdAt));
     return orderDate >= start && orderDate <= end;
   });
 }
 
 function buildSummaryByDate(data, startDate, endDate) {
-  const filteredOrders = filterOrdersByDate(data, startDate, endDate);
-  const validOrders = filteredOrders.filter(order => order.status !== '已取消');
-  const pendingOrders = filteredOrders.filter(order => order.status === '待分拣');
+  const validOrders = filterOrdersByDate(data, startDate, endDate);
+  const pendingOrders = validOrders.filter(order => order.status === '待分拣');
   const activeProducts = data.products.filter(product => product.status === 'active');
   const lowStockProducts = data.products.filter(product => product.stock <= product.minStock);
   const totalSales = validOrders.reduce((sum, order) => sum + Number(order.totalAmount), 0);
